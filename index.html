@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f5f0">
+  <title>Bokbörsen – samköp</title>
+  <style>
+    :root{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#242424;background:#f7f5f0}
+    *{box-sizing:border-box}body{margin:0;padding:24px 14px 48px}.wrap{max-width:760px;margin:auto}
+    header{margin:8px 0 24px}h1{font-size:clamp(27px,6vw,36px);margin:0 0 8px}p{line-height:1.5;color:#5e5e5e}
+    .panel{background:#fff;border:1px solid #e6e1d8;border-radius:18px;padding:18px;margin:16px 0;box-shadow:0 2px 8px #00000008}
+    .intro{margin-top:0}.row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+    label{display:block;font-size:13px;font-weight:650;margin-bottom:5px;color:#444}
+    input{width:100%;padding:12px;border:1px solid #d6d1c8;border-radius:10px;font:inherit;min-width:0;background:#fff}
+    button{border:0;border-radius:11px;padding:13px 16px;font:inherit;font-weight:650;cursor:pointer}
+    .primary{background:#263f35;color:#fff;width:100%;margin-top:12px}.secondary{background:#eeeae2;color:#292929}
+    button:disabled{opacity:.55;cursor:wait}.muted{font-size:13px;color:#777}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+    .status{padding:12px;border-radius:10px;background:#f1eee8;color:#49443d;margin-top:14px;white-space:pre-wrap}
+    .seller{border-top:1px solid #eee8df;padding:14px 0}.seller:first-child{border-top:0}.seller h3{margin:0 0 7px;font-size:17px}
+    .count{display:inline-block;background:#e8f1eb;color:#24563c;border-radius:20px;padding:3px 9px;font-size:13px;font-weight:700;margin-left:6px}
+    .book{display:flex;justify-content:space-between;gap:12px;padding:5px 0;font-size:14px}.book a{color:#24563c}.empty{color:#777}
+    @media(max-width:520px){body{padding:18px 12px 36px}.panel{padding:15px}.row{grid-template-columns:1fr;gap:8px}}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>📚 Bokbörsen – samköp</h1>
+    <p class="intro">Sök efter flera böcker samtidigt och hitta säljarna som har flest av dem. Målet är att samla så många böcker som möjligt hos samma säljare.</p>
+  </header>
+  <section class="panel">
+    <h2 style="margin:0 0 4px">Dina sökta böcker</h2>
+    <p class="muted" style="margin:0 0 14px">Fyll i titel och gärna författare. Tomma rader hoppas över.</p>
+    <div id="books">
+      <div class="row"><div><label>Titel 1</label><input class="title" placeholder="Bokens titel"></div><div><label>Författare</label><input class="author" placeholder="Författarens namn"></div></div>
+      <div class="row"><div><label>Titel 2</label><input class="title" placeholder="Bokens titel"></div><div><label>Författare</label><input class="author" placeholder="Författarens namn"></div></div>
+      <div class="row"><div><label>Titel 3</label><input class="title" placeholder="Bokens titel"></div><div><label>Författare</label><input class="author" placeholder="Författarens namn"></div></div>
+      <div class="row"><div><label>Titel 4</label><input class="title" placeholder="Bokens titel"></div><div><label>Författare</label><input class="author" placeholder="Författarens namn"></div></div>
+    </div>
+    <div class="actions"><button class="secondary" id="add">＋ Lägg till bokrad</button><button class="secondary" id="clear">Rensa alla</button></div>
+    <button class="primary" id="search">Sök och sammanställ säljare</button>
+    <div id="status" class="status" role="status">Sökfunktionen kopplas till servern i nästa steg. Fyll gärna i några testböcker så är formuläret redo.</div>
+  </section>
+  <section class="panel" id="results" hidden>
+    <h2 style="margin-top:0">Säljare med flest träffar</h2>
+    <div id="resultList"></div>
+  </section>
+  <p class="muted">Privat hjälpreda för att jämföra annonser på Bokbörsen. Kontrollera alltid annons, skick och frakt innan köp.</p>
+</div>
+<script>
+  // Fylls i när Cloudflare Worker är publicerad.
+  const API_URL = "CLOUDFLARE_WORKER_URL_HÄR";
+  const booksEl = document.getElementById('books');
+  const statusEl = document.getElementById('status');
+  const searchBtn = document.getElementById('search');
+  let rowNumber = 4;
+
+  document.getElementById('add').addEventListener('click', () => {
+    rowNumber++;
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.innerHTML = `<div><label>Titel ${rowNumber}</label><input class="title" placeholder="Bokens titel"></div><div><label>Författare</label><input class="author" placeholder="Författarens namn"></div>`;
+    booksEl.appendChild(row);
+  });
+  document.getElementById('clear').addEventListener('click', () => {
+    booksEl.querySelectorAll('input').forEach(input => input.value = '');
+    document.getElementById('results').hidden = true;
+    statusEl.textContent = 'Alla sökfält är rensade.';
+  });
+
+  searchBtn.addEventListener('click', async () => {
+    const titles = [...booksEl.querySelectorAll('.row')];
+    const books = titles.map(row => ({
+      title: row.querySelector('.title').value.trim(),
+      author: row.querySelector('.author').value.trim()
+    })).filter(book => book.title);
+    if (!books.length) { statusEl.textContent = 'Skriv minst en boktitel först.'; return; }
+    if (API_URL === 'CLOUDFLARE_WORKER_URL_HÄR') {
+      statusEl.textContent = 'Formuläret är klart, men sökservern är inte inkopplad ännu. Vi kopplar den i nästa steg.';
+      return;
+    }
+    searchBtn.disabled = true;
+    statusEl.textContent = `Söker efter ${books.length} böcker …`;
+    try {
+      const response = await fetch(API_URL, {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({books})
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || `Serverfel (${response.status})`);
+      renderResults(data.sellers || []);
+      statusEl.textContent = `Klart! Hittade ${data.sellers?.length || 0} säljare med minst en matchning.`;
+    } catch (error) {
+      statusEl.textContent = `Kunde inte genomföra sökningen: ${error.message}`;
+    } finally { searchBtn.disabled = false; }
+  });
+
+  function renderResults(sellers) {
+    const section = document.getElementById('results');
+    const list = document.getElementById('resultList');
+    list.replaceChildren(); section.hidden = false;
+    if (!sellers.length) { list.innerHTML = '<p class="empty">Inga säljare hittades för sökningarna.</p>'; return; }
+    sellers.sort((a,b) => (b.books?.length || 0) - (a.books?.length || 0));
+    sellers.forEach(seller => {
+      const card = document.createElement('div'); card.className = 'seller';
+      const heading = document.createElement('h3');
+      heading.textContent = seller.name || 'Okänd säljare';
+      const count = document.createElement('span'); count.className = 'count'; count.textContent = `${seller.books?.length || 0} träffar`;
+      heading.appendChild(count); card.appendChild(heading);
+      (seller.books || []).forEach(book => {
+        const line = document.createElement('div'); line.className = 'book';
+        const title = document.createElement('span'); title.textContent = book.title || 'Bok'; line.appendChild(title);
+        if (book.url) { const link = document.createElement('a'); link.href = book.url; link.target = '_blank'; link.rel = 'noopener'; link.textContent = book.price || 'Visa annons'; line.appendChild(link); }
+        else if (book.price) { const price = document.createElement('span'); price.textContent = book.price; line.appendChild(price); }
+        card.appendChild(line);
+      });
+      list.appendChild(card);
+    });
+  }
+</script>
+</body>
+</html>
