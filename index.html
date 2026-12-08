@@ -90,7 +90,7 @@ const API_URL = "https://bokborsen-sokmotor.sonnysonnysson.workers.dev/";
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || `Serverfel (${response.status})`);
       renderResults(data.sellers || []);
-      statusEl.textContent = `Klart! Hittade ${data.sellers?.length || 0} säljare med minst en matchning.`;
+      statusEl.textContent = `Klart! Hittade ${data.sellers?.length || 0} säljare.\nFelsökning:\n${JSON.stringify(data.diagnostics, null, 2)}`;
     } catch (error) {
       statusEl.textContent = `Kunde inte genomföra sökningen: ${error.message}`;
     } finally { searchBtn.disabled = false; }
